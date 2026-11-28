@@ -1,11 +1,35 @@
-import re,json,datetime,requests,fitz
+import re,json,datetime,requests
+import pymupdf as fitz
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin
 URL='https://www.edf.fr/usine-maremotrice-rance/marees-en-rance'
-r=requests.get(URL,timeout=40);r.raise_for_status()
-links=[urljoin(URL,a['href']) for a in BeautifulSoup(r.text,'html.parser').select('a[href]') if re.search(r'courbes.Rance.*\.pdf',a['href'],re.I)]
-assert links,'Export EDF introuvable'
-r=requests.get(links[0],timeout=60);r.raise_for_status();doc=fitz.open(stream=r.content,filetype='pdf');days={}
+from pathlib import Path
+import os
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+local=Path('edf.pdf')
+source=''
+if local.exists():
+    content=local.read_bytes();source='./edf.pdf'
+else:
+    today=datetime.datetime.now(ZoneInfo('Europe/Paris')).date()
+    base='https://www.edf.fr/sites/groupe/files/dpi-rance/pdf/'
+    candidates=[os.environ.get('EDF_PDF_URL','')]
+    # The known publication starts on Saturday; try current and previous edition.
+    saturday=today-timedelta(days=(today.weekday()-5)%7)
+    for offset in (0,7,14):
+        a=saturday-timedelta(days=offset);b=a+timedelta(days=20)
+        candidates.append(base+f'courbes-Rance-{a:%Y%m%d}-au-{b:%Y%m%d}.pdf')
+    content=None
+    for link in filter(None,candidates):
+        if not link.startswith(base):continue
+        try:
+            r=requests.get(link,timeout=40);r.raise_for_status()
+            if not r.content.startswith(b'%PDF-'):continue
+            content=r.content;source=link;break
+        except requests.RequestException as exc:print(exc)
+    if content is None:raise SystemExit('EDF inaccessible. Telecharger le PDF officiel dans Safari et deposer edf.pdf a la racine du depot.')
+doc=fitz.open(stream=content,filetype='pdf');days={}
 for page in doc:
  text=page.get_text();date=re.search(r'journali.res\s*-\s*(\d{2}/\d{2}/\d{4})',text,re.I)
  if not date:continue
@@ -38,4 +62,5 @@ for page in doc:
 assert len(days)>=20,'Export incomplet'
 # Unvalidated automatic color mapping must not be presented as official passage authorization.
 for d in days.values():d['locks']=['unknown']*24
-json.dump({'source':links[0],'fetched':datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='minutes'),'days':days},open('rance.json','w'),ensure_ascii=False)
+assert max(days)>=datetime.datetime.now(ZoneInfo('Europe/Paris')).date().isoformat(),'Export expire'
+json.dump({'source':source,'fetched':datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='minutes'),'days':days},open('rance.json','w'),ensure_ascii=False)
