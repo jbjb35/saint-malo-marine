@@ -35,12 +35,12 @@
     const state = $('live-state');
     const age = last ? Math.max(0, Math.floor((Date.now() - Date.parse(last.date)) / 60000)) : null;
     const stale = last && Date.now() - Date.parse(last.date) >= STALE;
-    const suffix = last ? ` · ${age} min${stale ? ' · relevé ancien' : ''}` : '';
+    const suffix = last ? ` · ${age} min` : '';
     let message, kind;
-    if (mode === 'offline' || !navigator.onLine) { message = last ? 'Hors connexion · relevé enregistré' : 'Hors connexion · aucun relevé enregistré'; kind = 'warning'; }
-    else if (mode === 'error') { message = last ? 'API indisponible · dernier relevé conservé' : 'Observations indisponibles'; kind = last ? 'warning' : 'error'; }
+    if (mode === 'offline' || !navigator.onLine) { message = last ? 'Hors connexion · cache' : 'Hors connexion · aucun relevé enregistré'; kind = 'warning'; }
+    else if (mode === 'error') { message = last ? 'API indisponible · cache' : 'Observations indisponibles'; kind = last ? 'warning' : 'error'; }
     else if (mode === 'loading') { message = last ? 'Actualisation · relevé enregistré' : 'Chargement…'; kind = 'warning'; }
-    else { message = stale ? 'Données non récentes' : 'Observations reçues'; kind = stale ? 'warning' : 'ok'; }
+    else { message = stale ? 'Relevé ancien' : 'À jour'; kind = stale ? 'warning' : 'ok'; }
     state.textContent = message + suffix;
     state.dataset.state = kind;
   }
