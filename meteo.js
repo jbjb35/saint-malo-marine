@@ -5,7 +5,7 @@
   const HISTORY_KEY = 'sm-marine-meteo-history-v1';
   const WINDOW = 3 * 60 * 60 * 1000;
   const MAX_GAP = 9 * 60 * 1000;
-  let history = [], checkedAt = null;
+  let history = [], checkedAt = null, historyMode = 'local';
   const INTERVAL = 60 * 1000;
   const AGING = 10 * 60 * 1000;
   const STALE = 20 * 60 * 1000;
@@ -57,7 +57,7 @@
     if(!history.length) svg+='<text x="180" y="65" text-anchor="middle" font-size="12" fill="#49636e">En attente de relevés</text>';
     $('history-chart').innerHTML=svg;
     $('history-count').textContent=history.length+' relevé'+(history.length>1?'s':'');
-    $('history-status').textContent=(checkedAt?'API : '+shortTime.format(checkedAt)+' · ':'')+'Historique local · relevés reçus uniquement';
+    $('history-status').textContent=(checkedAt?'API : '+shortTime.format(checkedAt)+' · ':'')+(historyMode === 'cloud' ? 'Historique Cloudflare' : 'Historique local · relevés reçus uniquement');
     const val=(v,integer=false)=>numeric(v)?(integer?Math.round(v).toString():format.format(v)):'—';
     $('history-rows').innerHTML=history.slice().reverse().map(p=>`<tr><td>${shortTime.format(Date.parse(p.date))}</td><td>${val(p.vent_noeuds)}</td><td>${val(p.rafales_noeuds)}</td><td>${val(p.direction,true)}${numeric(p.direction)?'°':''}</td><td>${val(p.temperature)}</td></tr>`).join('');
   }
@@ -104,18 +104,34 @@
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      const response = await fetch(API, {signal:controller.signal, cache:'no-store', credentials:'omit'});
-      if (!response.ok) throw Error('HTTP ' + response.status);
-      const p = await response.json();
-      if (!valid(p)) throw Error('Invalid observation');
-      checkedAt = Date.now();
-      remember(p);
-      if (!last || Date.parse(p.date) >= Date.parse(last.date)) {
-        last = p;
-        try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {}
+      let p;
+      try {
+        const response = await fetch(new URL('history', API), {signal:controller.signal, cache:'no-store', credentials:'omit'});
+        if (!response.ok) throw Error('History HTTP '+response.status);
+        const data = await response.json();
+        if (!Array.isArray(data.history) || !data.history.every(valid) || !(data.latest === null || valid(data.latest))) throw Error('Invalid history');
+        history.push(...data.history);
+        remember();
+        historyMode = 'cloud';
+        p = data.latest;
+      } catch (e) {
+        historyMode = 'local';
+        const response = await fetch(API, {signal:controller.signal, cache:'no-store', credentials:'omit'});
+        if (!response.ok) throw Error('HTTP '+response.status);
+        p = await response.json();
+        if (!valid(p)) throw Error('Invalid observation');
       }
+      checkedAt = Date.now();
+      if (p) {
+        remember(p);
+        if (!last || Date.parse(p.date) >= Date.parse(last.date)) {
+          last = p;
+          try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {}
+        }
+      }
+      if (!p) { mode = 'error'; return; }
       mode = 'ok';
-    } catch { mode = navigator.onLine ? 'error' : 'offline'; }
+    } catch { historyMode = 'local'; mode = navigator.onLine ? 'error' : 'offline'; }
     finally { clearTimeout(timeout); pending = false; render(); }
   }
   try { const p = JSON.parse(localStorage.getItem(KEY)); if (valid(p)) last = p; } catch {}
@@ -125,7 +141,7 @@
   setInterval(() => { if (!document.hidden) update(); }, INTERVAL);
   setInterval(render, 60000);
   addEventListener('online', update);
-  addEventListener('offline', () => { mode = 'offline'; render(); });
+  addEventListener('offline', () => { historyMode = 'local'; mode = 'offline'; render(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); update(); } });
   addEventListener('pageshow', event => { if (event.persisted && !document.hidden) update(); });
 })();
