@@ -2,13 +2,14 @@
   'use strict';
   const API = 'https://silent-feather-8d36saint-malo-marine.jbsizaret.workers.dev/';
   const KEY = 'sm-marine-meteo-v1';
-  const INTERVAL = 6 * 60 * 1000;
+  const INTERVAL = 60 * 1000;
+  const AGING = 10 * 60 * 1000;
   const STALE = 20 * 60 * 1000;
   const $ = id => document.getElementById(id);
   const numeric = v => typeof v === 'number' && Number.isFinite(v);
   const format = new Intl.NumberFormat('fr-FR', {minimumFractionDigits: 1, maximumFractionDigits: 1});
   const timeFormat = new Intl.DateTimeFormat('fr-FR', {dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Paris'});
-  let last = null, mode = 'loading', pending = false, lastAttempt = 0;
+  let last = null, mode = 'loading', pending = false;
   function valid(p) {
     return p && typeof p.date === 'string' && Number.isFinite(Date.parse(p.date)) &&
       ['vent_noeuds','rafales_noeuds','direction','temperature','pression','humidite'].every(k => p[k] === null || numeric(p[k]));
@@ -34,13 +35,16 @@
     }
     const state = $('live-state');
     const age = last ? Math.max(0, Math.floor((Date.now() - Date.parse(last.date)) / 60000)) : null;
-    const stale = last && Date.now() - Date.parse(last.date) >= STALE;
+    const elapsed = last ? Math.max(0, Date.now() - Date.parse(last.date)) : null;
+    const stale = elapsed !== null && elapsed >= STALE;
+    const aging = elapsed !== null && elapsed >= AGING;
     const suffix = last ? ` · ${age} min` : '';
     let message, kind;
     if (mode === 'offline' || !navigator.onLine) { message = last ? 'Hors connexion · cache' : 'Hors connexion · aucun relevé enregistré'; kind = 'warning'; }
     else if (mode === 'error') { message = last ? 'API indisponible · cache' : 'Observations indisponibles'; kind = last ? 'warning' : 'error'; }
     else if (mode === 'loading') { message = last ? 'Actualisation · relevé enregistré' : 'Chargement…'; kind = 'warning'; }
-    else { message = stale ? 'Relevé ancien' : 'À jour'; kind = stale ? 'warning' : 'ok'; }
+    else { message = stale ? 'Relevé ancien' : aging ? 'Relevé à surveiller' : 'À jour'; kind = stale ? 'error' : aging ? 'warning' : 'ok'; }
+    if (stale) kind = 'error';
     state.textContent = message + suffix;
     state.dataset.state = kind;
   }
@@ -48,7 +52,6 @@
     if (pending) return;
     if (!navigator.onLine) { mode = 'offline'; render(); return; }
     pending = true;
-    lastAttempt = Date.now();
     mode = 'loading'; render();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
@@ -71,5 +74,6 @@
   setInterval(render, 60000);
   addEventListener('online', update);
   addEventListener('offline', () => { mode = 'offline'; render(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); if (Date.now() - lastAttempt >= INTERVAL) update(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); update(); } });
+  addEventListener('pageshow', event => { if (event.persisted && !document.hidden) update(); });
 })();
