@@ -4,7 +4,8 @@
   const KEY = 'sm-marine-meteo-v1';
   const HISTORY_KEY = 'sm-marine-meteo-history-v1';
   const WINDOW = 3 * 60 * 60 * 1000;
-  const MAX_GAP = 9 * 60 * 1000;
+  const NORMAL_GAP = 9 * 60 * 1000;
+  const MAX_GAP = 30 * 60 * 1000;
   let history = [], checkedAt = null, historyMode = 'local';
   const INTERVAL = 60 * 1000;
   const AGING = 10 * 60 * 1000;
@@ -49,7 +50,10 @@
         const t=Date.parse(p.date),v=p[key];
         if(!numeric(v)||v<0){prev=null;continue;}
         const xx=x(t),yy=y(v);
-        if(prev && t-prev.t<=MAX_GAP) svg+=`<path d="M${prev.x} ${prev.y}L${xx} ${yy}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/>`;
+        if(prev && t-prev.t<=MAX_GAP) {
+          const missing = t-prev.t>NORMAL_GAP;
+          svg+=`<path d="M${prev.x} ${prev.y}L${xx} ${yy}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round"${missing?' stroke-dasharray="3 3" opacity="0.75"':''}/>`;
+        }
         svg+=`<circle cx="${xx}" cy="${yy}" r="2.3" fill="${color}"><title>${shortTime.format(t)} · ${format.format(v)} nds</title></circle>`;
         prev={t,x:xx,y:yy};
       }
