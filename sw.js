@@ -1,5 +1,5 @@
-const CACHE='sm-marine-v2.15';
-const ASSETS=['./','./index.html','./rance.js?v=2.15','./rance.json','./import-edf.mjs','./meteo.js?v=2.15','./frehel.js?v=2.15','./cast.js?v=2.15','./rain.js?v=2.15','./tide.js','./manifest.json','./icon.png','./icon512.png'];
+const CACHE='sm-marine-v2.16';
+const ASSETS=['./','./index.html','./rance.js?v=2.16','./rance.json','./import-edf.mjs','./meteo.js?v=2.16','./frehel.js?v=2.16','./cast.js?v=2.16','./brehat.js?v=2.16','./granville.js?v=2.16','./rain.js?v=2.16','./tide.js','./manifest.json','./icon.png','./icon512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('sm-marine-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

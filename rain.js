@@ -6,7 +6,7 @@
  const label=v=>valid(v)?fmt.format(v)+' mm':'—';
  let generation=0, controller;
  function reset(){for(const n of [1,3,24,'total'])$('rain-'+n).textContent='—';$('rain-chart').innerHTML='';}
- function configure(){const f=station.value==='frehel', old=period.value; period.replaceChildren(...(f?[24,48,168,360,720]:[24,48,168]).map(h=>new Option(h<72?h+' h':h/24+' jours',h))); if([...period.options].some(o=>o.value===old))period.value=old; $('rain-title').textContent='Pluie · '+({dinard:'Dinard',cast:'Saint-Cast',frehel:'Cap Fréhel'})[station.value];$('rain-source').textContent=f?'Windy / La Chèvrerie du Cap':'Météo-France';reset();$('rain-status').textContent='';}
+ function configure(){const f=station.value==='frehel', old=period.value; period.replaceChildren(...(f?[24,48,168,360,720]:[24,48,168]).map(h=>new Option(h<72?h+' h':h/24+' jours',h))); if([...period.options].some(o=>o.value===old))period.value=old; $('rain-title').textContent='Pluie · '+({dinard:'Dinard',cast:'Saint-Cast',brehat:'Île de Bréhat',granville:'Granville',frehel:'Cap Fréhel'})[station.value];$('rain-source').textContent=f?'Windy / La Chèvrerie du Cap':'Météo-France';reset();$('rain-status').textContent='';}
  async function load(){
   const g=++generation;controller?.abort(); if(!panel.open)return;controller=new AbortController();const f=station.value==='frehel', hours=Number(period.value);reset();$('rain-status').textContent='Chargement…';
   try{
