@@ -80,7 +80,7 @@
       const points = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
       $('live-direction').textContent = dir ? points[Math.round(d / 22.5) % 16] + ' ' + Math.round(d) + '°' : '—';
       $('live-arrow').setAttribute('visibility',dir ? 'visible' : 'hidden');
-      if (dir) $('live-arrow').setAttribute('transform',`rotate(${d} 80 80)`);
+      if (dir) $('live-arrow').setAttribute('transform',`rotate(${d+180} 80 80)`);
       $('live-date').dateTime = last.date;
       $('live-date').textContent = timeFormat.format(new Date(last.date));
     }
