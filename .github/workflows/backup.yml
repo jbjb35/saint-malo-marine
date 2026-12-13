@@ -47,7 +47,7 @@ jobs:
 
           API="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT"
 
-          for RESOURCE in workers/scripts d1/database storage/kv/namespaces r2/buckets
+          for RESOURCE in workers/scripts d1/database storage/kv/namespaces
           do
             echo "=== $RESOURCE ==="
 
