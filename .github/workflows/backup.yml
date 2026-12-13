@@ -1,0 +1,66 @@
+
+name: Saint-Malo Marine Backup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: saint-malo-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+
+    env:
+      RCLONE_CONFIG_CONTENT: ${{ secrets.RCLONE_CONFIG }}
+      BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+
+    steps:
+      - name: Checkout GitHub
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rclone gnupg
+
+      - name: Configure Google Drive
+        run: |
+          mkdir -p ~/.config/rclone
+          chmod 700 ~/.config/rclone
+          printf '%s\n' "$RCLONE_CONFIG_CONTENT" > ~/.config/rclone/rclone.conf
+          chmod 600 ~/.config/rclone/rclone.conf
+
+      - name: Create backup
+        run: |
+          DATE=$(date -u +%Y-%m-%d_%H-%M-%S)
+          mkdir -p "$RUNNER_TEMP/backup"
+          git bundle create "$RUNNER_TEMP/backup/repository.bundle" --all
+          git bundle verify "$RUNNER_TEMP/backup/repository.bundle"
+          tar -czf "$RUNNER_TEMP/backup.tar.gz" \
+            -C "$RUNNER_TEMP/backup" .
+          FILE="Saint-Malo-Marine-${DATE}.tar.gz.gpg"
+          printf '%s' "$BACKUP_PASSWORD" | gpg \
+            --batch --yes \
+            --pinentry-mode loopback \
+            --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 \
+            --output "$RUNNER_TEMP/$FILE" \
+            "$RUNNER_TEMP/backup.tar.gz"
+          echo "BACKUP_FILE=$RUNNER_TEMP/$FILE" >> "$GITHUB_ENV"
+
+      - name: Upload to Google Drive
+        run: |
+          rclone copy "$BACKUP_FILE" \
+            gdrive:Saint-Malo-Marine-Backup
+          rclone check "$(dirname "$BACKUP_FILE")" \
+            gdrive:Saint-Malo-Marine-Backup \
+            --include "$(basename "$BACKUP_FILE")" \
+            --one-way
