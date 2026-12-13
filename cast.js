@@ -89,12 +89,16 @@
     const elapsed = last ? Math.max(0, Date.now() - Date.parse(last.date)) : null;
     const stale = elapsed !== null && elapsed >= STALE;
     const aging = elapsed !== null && elapsed >= AGING;
-    const suffix = last ? ` · ${age} min` : '';
+    const unavailable = age !== null && age >= 60;
+    const suffix = last && !unavailable ? ` · ${age} min` : '';
+    const panel = state.closest('.live-weather');
+    if (panel) panel.dataset.stale = String(stale);
     let message, kind;
     if (mode === 'offline' || !navigator.onLine) { message = last ? 'Hors connexion · cache' : 'Hors connexion · aucun relevé enregistré'; kind = 'warning'; }
     else if (mode === 'error') { message = last ? 'API indisponible · cache' : 'Observations indisponibles'; kind = last ? 'warning' : 'error'; }
     else if (mode === 'loading') { message = last ? 'Actualisation · relevé enregistré' : 'Chargement…'; kind = 'warning'; }
     else { message = stale ? 'Relevé ancien' : aging ? 'Relevé à surveiller' : 'À jour'; kind = stale ? 'error' : aging ? 'warning' : 'ok'; }
+    if (unavailable && mode === 'ok' && navigator.onLine) { message = 'Station sans relevé récent · dernier relevé '+timeFormat.format(new Date(last.date)); kind = 'error'; }
     if (stale) kind = 'error';
     state.textContent = message + suffix;
     state.dataset.state = kind;
