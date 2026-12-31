@@ -27,12 +27,13 @@ function sample(m,lat,lon){if(!m)return null;const g=m.grid,x=(lon-g.west)/g.dx,
  const u=interp(m.fields.u),v=interp(m.fields.v);return u===null||v===null?null:{u,v,gust:interp(m.fields.gust)};
 }
 function observed(lat,lon){let u=0,v=0,w=0,gust=0,gw=0,near=Infinity;for(const s of active){const d=distance(lat,lon,s.lat,s.lon);near=Math.min(near,d);if(d<.05)return {...s.vec,gust:s.gust,near:d};const k=1/Math.max(.05,d)**2;u+=k*s.vec.u;v+=k*s.vec.v;w+=k;if(valid(s.gust)){gust+=k*s.gust;gw+=k;}}return w?{u:u/w,v:v/w,gust:gw?gust/gw:null,near}:null;}
+const influence=d=>d>=45?0:Math.exp(-.5*(d/16)**2)*(1-d/45)**2;
 function field(lat,lon){if(effective==='observations')return active.length>=2?observed(lat,lon):null;
  const f=sample(model,lat,lon);if(!f)return null;let {u,v,gust}=f;if(effective==='hybrid'){
  let du=0,dv=0,dg=0,w=0,wg=0,near=Infinity,ng=Infinity;
- for(const s of corrections){const d=distance(lat,lon,s.lat,s.lon);if(d>=35)continue;const k=Math.exp(-.5*(d/12)**2)*(1-d/35)**2/Math.max(.3,d)**2;near=Math.min(near,d);du+=k*s.du;dv+=k*s.dv;w+=k;if(valid(s.dg)){ng=Math.min(ng,d);dg+=k*s.dg;wg+=k;}}
- if(w){const t=Math.exp(-.5*(near/12)**2)*(1-near/35)**2;u+=du/w*t;v+=dv/w*t;}
- if(wg&&valid(gust)){const t=Math.exp(-.5*(ng/12)**2)*(1-ng/35)**2;gust=Math.max(0,gust+dg/wg*t);}
+ for(const s of corrections){const d=distance(lat,lon,s.lat,s.lon);if(d>=45)continue;const k=influence(d)/Math.max(.3,d)**2;near=Math.min(near,d);du+=k*s.du;dv+=k*s.dv;w+=k;if(valid(s.dg)){ng=Math.min(ng,d);dg+=k*s.dg;wg+=k;}}
+ if(w){const t=influence(near);u+=du/w*t;v+=dv/w*t;}
+ if(wg&&valid(gust)){const t=influence(ng);gust=Math.max(0,gust+dg/wg*t);}
  }return {u,v,gust,near:0};}
 function magnitude(f){return $('wm-mode').value==='rafales_noeuds'?f.gust:Math.hypot(f.u,f.v);}
 function color(v){let i=0;while(i<stops.length-2&&v>=stops[i+1])i++;const t=Math.max(0,Math.min(1,(v-stops[i])/(stops[i+1]-stops[i])));return rgb[i].map((c,k)=>Math.round(c+(rgb[i+1][k]-c)*t));}
